@@ -1,0 +1,50 @@
+{
+  "name": "sora-bms",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "prisma generate && next build",
+    "postinstall": "prisma generate",
+    "start": "next start",
+    "lint": "eslint",
+    "db:push": "prisma db push",
+    "db:seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@emotion/cache": "^11.14.0",
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.1",
+    "@fontsource/plus-jakarta-sans": "^5.3.1",
+    "@fontsource/roboto": "^5.3.1",
+    "@mui/material": "^9.6.0",
+    "@mui/material-nextjs": "^9.6.0",
+    "@prisma/client": "^6.19.3",
+    "@supabase/supabase-js": "^2.121.0",
+    "@types/bcryptjs": "^2.4.6",
+    "bcryptjs": "^3.0.3",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "jspdf": "^4.2.1",
+    "lucide-react": "^1.94.0",
+    "next": "16.5.3",
+    "prisma": "^6.19.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "recharts": "^3.11.3",
+    "sonner": "^2.0.8",
+    "tailwind-merge": "^3.7.3",
+    "tsx": "^4.23.16",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.3",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5"
+  }
+}

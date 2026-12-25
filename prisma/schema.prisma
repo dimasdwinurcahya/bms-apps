@@ -1,0 +1,502 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id                 String    @id @default(cuid())
+  email              String    @unique
+  passwordHash       String
+  name               String
+  role               String    // SUPER_ADMIN | BUILDING_MANAGER | OPS_STAFF | TENANT
+  avatarInitials     String
+  assignedBuildingId String?
+  tenantId           String?
+  active             Boolean   @default(true)
+  createdAt          DateTime  @default(now())
+  sessions           Session[]
+}
+
+model Session {
+  token     String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Building {
+  id             String   @id
+  name           String
+  slug           String   @unique
+  type           String
+  status         String
+  floors         Int
+  parkingSpaces  Int
+  yearBuilt      Int
+  description    String
+  address        String
+  city           String
+  state          String
+  postalCode     String
+  country        String
+  phone          String
+  email          String
+  amenitiesJson  String   // string[]
+  policiesJson   String   // { requireVisitorApproval, enableFamilyAccounts, petsAllowed }
+  accentGradient String
+  createdAt      DateTime @default(now())
+
+  units               Unit[]
+  tenants             Tenant[]
+  visitorPasses       VisitorPass[]
+  leaseAgreements     LeaseAgreement[]
+  tasks               TaskItem[]
+  maintenanceRequests MaintenanceRequest[]
+  workOrders          WorkOrder[]
+  schedules           MaintenanceSchedule[]
+  inspections         Inspection[]
+  parts               PartInventoryItem[]
+  facilities          Facility[]
+  bookings            FacilityBooking[]
+  services            CatalogService[]
+  serviceRequests     ServiceRequestItem[]
+  foodItems           FoodMenuItem[]
+  announcements       AnnouncementItem[]
+  chats               ChatThread[]
+  surveys             SurveyItem[]
+  news                NewsArticle[]
+  invoices            InvoiceItem[]
+  files               LibraryFile[]
+}
+
+model Unit {
+  id            String   @id
+  buildingId    String
+  building      Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  unitNumber    String
+  displayName   String?
+  type          String
+  floor         Int
+  designation   String
+  sizeSqm       Int
+  status        String
+  ownershipType String
+  rentAmount    Int
+  bedrooms      Int
+  bathrooms     Int
+  livingRooms   Int
+  amenitiesJson String   // string[]
+  notes         String?
+  createdAt     DateTime @default(now())
+}
+
+model Tenant {
+  id                    String   @id
+  buildingId            String
+  building              Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  unitId                String
+  name                  String
+  email                 String
+  phone                 String
+  idNumber              String
+  gender                String
+  birthDate             String
+  address               String
+  postalCode            String
+  moveInDate            String
+  moveOutDate           String?
+  status                String
+  depositPaid           Int
+  depositReturned       Int
+  familyMembersJson     String   // array
+  petsJson              String   // array
+  emergencyContactsJson String   // array
+  notes                 String?
+  createdAt             DateTime @default(now())
+}
+
+model VisitorPass {
+  id           String   @id
+  code         String   @unique
+  buildingId   String
+  building     Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  tenantId     String
+  unitNumber   String
+  visitorName  String
+  visitorPhone String
+  purpose      String
+  validFrom    String
+  validUntil   String
+  status       String
+  createdAt    DateTime @default(now())
+}
+
+model LeaseTemplate {
+  id                  String   @id
+  name                String
+  description         String
+  leaseType           String
+  scope               String
+  buildingId          String?
+  version             String
+  content             String
+  effectiveFrom       String
+  effectiveUntil      String?
+  requiredClausesJson String   // string[]
+  active              Boolean  @default(true)
+  createdAt           DateTime @default(now())
+}
+
+model LeaseAgreement {
+  id              String   @id
+  leaseNumber     String   @unique
+  buildingId      String
+  building        Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  unitId          String
+  tenantId        String
+  templateId      String?
+  type            String
+  startDate       String
+  endDate         String
+  renewalClause   Boolean
+  monthlyRent     Int
+  securityDeposit Int
+  maintenanceFee  Int
+  parkingFee      Int
+  paymentDueDay   Int
+  paymentMethod   String
+  maxOccupants    Int
+  petsAllowed     Boolean
+  smokingAllowed  Boolean
+  signingMethod   String
+  status          String
+  specialTerms    String?
+  createdAt       DateTime @default(now())
+}
+
+model TaskItem {
+  id          String   @id
+  code        String   @unique
+  buildingId  String
+  building    Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  unitNumber  String?
+  title       String
+  description String
+  type        String
+  status      String
+  priority    String
+  severity    String
+  assignedTo  String
+  dueDate     String
+  createdAt   DateTime @default(now())
+}
+
+model MaintenanceRequest {
+  id         String   @id
+  code       String   @unique
+  buildingId String
+  building   Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  unitNumber String
+  tenantName String
+  title      String
+  category   String
+  priority   String
+  status     String
+  photoUrl   String?
+  createdAt  String
+}
+
+model WorkOrder {
+  id            String   @id
+  code          String   @unique
+  buildingId    String
+  building      Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  unitNumber    String
+  title         String
+  assignee      String
+  priority      String
+  status        String
+  estimatedCost Int
+  scheduledDate String
+  createdAt     DateTime @default(now())
+}
+
+model MaintenanceSchedule {
+  id               String   @id
+  buildingId       String
+  building         Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  title            String
+  description      String
+  frequency        String
+  interval         Int
+  dayOfMonth       Int
+  priority         String
+  preferredTime    String
+  estimatedMinutes Int
+  nextRun          String
+}
+
+model Inspection {
+  id           String   @id
+  buildingId   String
+  building     Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  unitNumber   String?
+  type         String
+  date         String
+  inspector    String
+  status       String
+  templateName String?
+}
+
+model InspectionTemplate {
+  id          String  @id
+  name        String
+  description String
+  appliesTo   String
+  active      Boolean
+  itemsJson   String
+}
+
+model PartInventoryItem {
+  id         String   @id
+  buildingId String
+  building   Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  sku        String
+  name       String
+  category   String
+  quantity   Int
+  minStock   Int
+  unitCost   Int
+  location   String
+}
+
+model Facility {
+  id                      String   @id
+  buildingId              String
+  building                Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  name                    String
+  description             String
+  type                    String
+  status                  String
+  rateAmount              Int
+  ratePeriod              String
+  minPeople               Int
+  maxPeople               Int
+  minUsageMinutes         Int
+  maxUsageMinutes         Int
+  bufferBefore            Int
+  bufferAfter             Int
+  minNoticeHours          Int
+  maxNoticeHours          Int
+  cancellationWindowHours Int
+  cancellationFinePct     Int
+  allowedFor              String
+  requiresApproval        Boolean
+  allowOverlap            Boolean
+  equipment               String
+  operatingHoursJson      String
+}
+
+model FacilityBooking {
+  id          String   @id
+  buildingId  String
+  building    Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  facilityId  String
+  tenantName  String
+  unitNumber  String
+  date        String
+  timeSlot    String
+  guests      Int
+  totalAmount Int
+  status      String
+}
+
+model CatalogService {
+  id                 String   @id
+  buildingId         String
+  building           Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  serviceKind        String
+  name               String
+  nameJa             String?
+  description        String
+  category           String
+  providerType       String
+  providerName       String?
+  unitTypeScope      String
+  ownershipTypeScope String
+  billingType        String
+  billingFrequency   String?
+  amount             Int
+  mandatory          Boolean
+  requiresApproval   Boolean
+  cancellationPolicy String
+  status             String
+  operatingHoursJson String
+}
+
+model ServiceRequestItem {
+  id          String   @id
+  code        String   @unique
+  buildingId  String
+  building    Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  serviceId   String
+  serviceName String
+  serviceKind String
+  tenantId    String
+  tenantName  String
+  unitNumber  String
+  requestType String
+  quantity    Int
+  unitPrice   Int
+  totalAmount Int
+  status      String
+  createdAt   String
+  notes       String?
+}
+
+model FoodMenuItem {
+  id              String   @id
+  buildingId      String
+  building        Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  nameEn          String
+  nameJa          String
+  prepTimeMinutes Int
+  categoriesJson  String
+  dietaryTagsJson String
+  basePrice       Int
+  pricingType     String
+  availability    String
+  ingredients     String
+  calories        Int
+  protein         Int
+  carbs           Int
+  fat             Int
+  allergensJson   String
+  modifiersJson   String
+}
+
+model AnnouncementItem {
+  id             String   @id
+  buildingId     String
+  building       Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  title          String
+  titleJa        String?
+  content        String
+  contentJa      String?
+  targetAudience String
+  type           String
+  priority       String
+  channelsJson   String
+  status         String
+  publishAt      String?
+  expiresAt      String?
+  createdAt      String
+}
+
+model ChatThread {
+  id          String        @id
+  buildingId  String
+  building    Building      @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  tenantId    String
+  tenantName  String
+  unitNumber  String
+  status      String
+  aiHandover  Boolean
+  unreadCount Int
+  updatedAt   String
+  messages    ChatMessage[]
+}
+
+model ChatMessage {
+  id        String     @id
+  threadId  String
+  thread    ChatThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender    String     // tenant | admin | ai
+  text      String
+  timestamp String
+  createdAt DateTime   @default(now())
+}
+
+model FaqItem {
+  id         String @id
+  buildingId String
+  category   String
+  question   String
+  answer     String
+}
+
+model SurveyItem {
+  id             String   @id
+  buildingId     String
+  building       Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  title          String
+  description    String
+  startsAt       String
+  endsAt         String
+  anonymous      Boolean
+  status         String
+  responsesCount Int
+  questionsJson  String
+}
+
+model NewsArticle {
+  id         String   @id
+  buildingId String
+  building   Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  title      String
+  excerpt    String
+  content    String
+  status     String
+  createdAt  String
+}
+
+model InvoiceItem {
+  id            String   @id
+  invoiceNumber String   @unique
+  buildingId    String
+  building      Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  tenantId      String
+  tenantName    String
+  unitNumber    String
+  leaseId       String?
+  mode          String
+  issueDate     String
+  dueDate       String
+  periodStart   String
+  periodEnd     String
+  status        String
+  lineItemsJson String
+  notes         String?
+  internalNotes String?
+  createdAt     DateTime @default(now())
+}
+
+model LibraryFile {
+  id               String   @id
+  buildingId       String
+  building         Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+  title            String
+  fileName         String
+  fileUrl          String?
+  category         String
+  sizeKb           Int
+  status           String
+  uploadedBy       String
+  uploadedAt       String
+  expiryDate       String?
+  visibleToTenants Boolean
+  confidential     Boolean
+  tagsJson         String
+}
+
+model SystemSetting {
+  id          String   @id @default("global")
+  payloadJson String
+  updatedAt   DateTime @updatedAt
+}

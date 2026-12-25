@@ -1,0 +1,10 @@
+.env
+.env.*
+prisma/*.db
+prisma/*.db-journal
+.next
+node_modules
+*.tsbuildinfo
+src/app/case-study
+src/components/case-study
+public/case-study
