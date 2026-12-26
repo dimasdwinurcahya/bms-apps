@@ -2,7 +2,7 @@
 
 A full-stack, multi-role **Building Management System (BMS)** and mobile-first **Resident Portal** built with **Next.js 16**, **Google Material Design 3 (`@mui/material` + Tailwind CSS v4)**, **Prisma ORM**, and **Supabase** (PostgreSQL, Storage, and Realtime).
 
-**Live Demo:** https://sora-bms.vercel.app/signin
+**Live Demo:** [sora-bms.vercel.app](https://sora-bms.vercel.app) · **Case Study:** [dimas.figma.site/projects/building-management](https://dimas.figma.site/projects/building-management)
 
 ---
 
