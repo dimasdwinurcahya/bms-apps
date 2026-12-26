@@ -14,7 +14,7 @@ export function M3Toaster({ theme }: { theme: ThemeMode }) {
       duration={3600}
       gap={10}
       offset={16}
-      mobileOffset={{ top: 14, left: 16, right: 16 }}
+      mobileOffset={{ top: 72, left: 12, right: 12 }}
       icons={{
         success: (
           <span className="m3-toast-icon m3-toast-icon-success">

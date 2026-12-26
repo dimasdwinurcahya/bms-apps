@@ -117,17 +117,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [openMenu]);
 
-  // Redirect unauthenticated users to /signin and TENANT users to /resident
+  // Redirect unauthenticated users to /signin, TENANT users to /resident, and root / to role home
   useEffect(() => {
     if (authLoading || isAuthPage || isPublicShowcase) return;
     if (!currentUser) {
       router.replace("/signin");
       return;
     }
+    if (pathname === "/") {
+      router.replace(ROLE_META[currentUser.role].homePath);
+      return;
+    }
     if (currentUser.role === "TENANT" && !isResidentPortal) {
       router.replace("/resident");
     }
-  }, [authLoading, currentUser, isAuthPage, isResidentPortal, router]);
+  }, [authLoading, currentUser, isAuthPage, isPublicShowcase, isResidentPortal, pathname, router]);
 
   const unreadChatCount = chats.reduce((sum, c) => sum + c.unreadCount, 0);
   const overdueInvoices = invoices.filter((i) => i.status === "Overdue").length;
@@ -273,8 +277,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  // Loading or redirecting guard for admin routes
-  if (authLoading || !currentUser || currentUser.role === "TENANT") {
+  // Loading or redirecting guard for admin routes (never render blank shell on "/")
+  if (authLoading || !currentUser || currentUser.role === "TENANT" || pathname === "/") {
     return (
       <div className="flex h-screen w-full flex-col items-center justify-center gap-3 bg-[var(--bg)] text-[var(--fg)]">
         <MuiCircularProgress size={32} />
