@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { canMutateResource } from "@/lib/rbac";
 import { prisma } from "@/lib/prisma";
+import { fanOutNotifications } from "@/lib/notifications";
 
 export const dynamic = "force-dynamic";
 
@@ -151,6 +152,19 @@ export async function POST(
             status: user.role === "TENANT" ? "Pending Approval" : body.status ?? "Approved",
           },
         });
+        await fanOutNotifications({
+          actorUserId: user.id,
+          actorName: user.name,
+          buildingId,
+          tenantId,
+          includeStaff: true,
+          includeTenant: user.role !== "TENANT",
+          type: "pass",
+          title: `Visitor Pass ${created.code} · Unit ${unitNumber}`,
+          body: `${created.visitorName} (${created.purpose}) — ${created.status}`,
+          hrefForStaff: "/visitor-passes",
+          hrefForTenant: "/resident?tab=activity",
+        });
         return NextResponse.json({ item: created }, { status: 201 });
       }
 
@@ -249,6 +263,16 @@ export async function POST(
             photoUrl: typeof body.photoUrl === "string" && body.photoUrl.trim() ? body.photoUrl.trim() : null,
             createdAt: body.createdAt ?? new Date().toISOString().slice(0, 10),
           },
+        });
+        await fanOutNotifications({
+          actorUserId: user.id,
+          actorName: user.name,
+          buildingId,
+          includeStaff: true,
+          type: "maintenance",
+          title: `New Maintenance Request · Unit ${unitNumber}`,
+          body: `${created.title} (${created.priority})`,
+          hrefForStaff: "/maintenance",
         });
         return NextResponse.json({ item: created }, { status: 201 });
       }
@@ -444,6 +468,16 @@ export async function POST(
                 : body.status ?? "Pending",
           },
         });
+        await fanOutNotifications({
+          actorUserId: user.id,
+          actorName: user.name,
+          buildingId: facility.buildingId,
+          includeStaff: true,
+          type: "booking",
+          title: `Facility Booking · ${facility.name}`,
+          body: `${tenantName} (Unit ${unitNumber}) · ${created.date} ${created.timeSlot}`,
+          hrefForStaff: "/facilities",
+        });
         return NextResponse.json({ item: created }, { status: 201 });
       }
 
@@ -513,6 +547,16 @@ export async function POST(
             createdAt: body.createdAt ?? new Date().toISOString().slice(0, 10),
             notes: body.notes ?? null,
           },
+        });
+        await fanOutNotifications({
+          actorUserId: user.id,
+          actorName: user.name,
+          buildingId,
+          includeStaff: true,
+          type: "service",
+          title: `New Service Order · Unit ${unitNumber}`,
+          body: `${created.serviceName} ×${created.quantity} (${tenantName})`,
+          hrefForStaff: "/service-requests",
         });
         return NextResponse.json({ item: created }, { status: 201 });
       }

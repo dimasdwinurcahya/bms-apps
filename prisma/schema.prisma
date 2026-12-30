@@ -500,3 +500,20 @@ model SystemSetting {
   payloadJson String
   updatedAt   DateTime @updatedAt
 }
+
+model Notification {
+  id         String   @id @default(cuid())
+  userId     String
+  buildingId String?
+  type       String   // chat | maintenance | pass | booking | service | invoice | general
+  title      String
+  body       String
+  href       String
+  threadId   String?
+  actorName  String?
+  read       Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([userId, read, createdAt])
+  @@index([userId, threadId])
+}

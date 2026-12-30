@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ArrowLeft, Bot, CheckCircle2, Plus, Send, Sparkles, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AnnouncementItem, SurveyItem } from "@/lib/mock-data";
@@ -31,6 +31,8 @@ export default function CommunicationsPage() {
     filterByBuilding,
     getBuildingName,
     chats,
+    notifications,
+    markThreadNotificationsRead,
     sendChatMessage,
     updateChatStatus,
     announcements,
@@ -95,6 +97,16 @@ export default function CommunicationsPage() {
 
   const activeChat = bChats.find((c) => c.id === selectedChatId) ?? bChats[0];
   const filteredChats = bChats.filter((c) => chatFilter === "All" || c.status === chatFilter);
+
+  // Clear unread chat notifications automatically when viewing the active thread
+  const activeThreadHasUnread = Boolean(
+    activeChat && notifications.some((n) => !n.read && n.threadId === activeChat.id)
+  );
+  useEffect(() => {
+    if (tab === "chat" && activeChat?.id && activeThreadHasUnread) {
+      void markThreadNotificationsRead(activeChat.id);
+    }
+  }, [tab, activeChat?.id, activeThreadHasUnread, markThreadNotificationsRead]);
 
   const faqCategories = ["All", "Move-In & Move-Out", "Maintenance & Repairs", "Building Amenities", "Parking", "Policies & Rules"];
   const visibleFaqs = faqs.filter((f) => faqCategory === "All" || f.category === faqCategory);

@@ -3,10 +3,12 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import MuiAvatar from "@mui/material/Avatar";
+import MuiBadge from "@mui/material/Badge";
 import MuiCircularProgress from "@mui/material/CircularProgress";
 import MuiIconButton from "@mui/material/IconButton";
 import {
   ArrowLeftRight,
+  Bell,
   Building2,
   CalendarDays,
   Camera,
@@ -158,6 +160,10 @@ export default function ResidentPortalPage() {
     announcements,
     chats,
     invoices,
+    notifications,
+    markNotificationRead,
+    markAllNotificationsRead,
+    markThreadNotificationsRead,
     addMaintenanceRequest,
     addVisitorPass,
     updateVisitorPassStatus,
@@ -172,6 +178,7 @@ export default function ResidentPortalPage() {
   const [amenitySub, setAmenitySub] = useState<AmenitySubTab>("facilities");
   const [activitySub, setActivitySub] = useState<ActivitySubTab>("repairs");
   const [profileOpen, setProfileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const [switchingRole, setSwitchingRole] = useState(false);
 
   // Maintenance Request modal + real photo upload
@@ -308,8 +315,11 @@ export default function ResidentPortalPage() {
   useEffect(() => {
     if (tab === "chat") {
       chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+      if (myThread?.id && notifications.some((n) => !n.read && n.threadId === myThread.id)) {
+        void markThreadNotificationsRead(myThread.id);
+      }
     }
-  }, [tab, myThread?.messages.length]);
+  }, [tab, myThread?.id, myThread?.messages.length, notifications, markThreadNotificationsRead]);
 
   if (authLoading || !currentUser || !dbSynced) {
     return (
@@ -534,6 +544,9 @@ export default function ResidentPortalPage() {
   const getFacilityName = (facilityId: string) =>
     facilities.find((f) => f.id === facilityId)?.name ?? "Facility";
 
+  const unreadResidentNotifs = notifications.filter((n) => !n.read);
+  const unreadResidentChatCount = unreadResidentNotifs.filter((n) => n.type === "chat").length;
+
   const navItems: {
     id: ResidentTab;
     label: string;
@@ -553,7 +566,7 @@ export default function ResidentPortalPage() {
       icon: Wrench,
       badge: openRequestsCount + activePassesCount || undefined,
     },
-    { id: "chat", label: "Chat", icon: MessageSquare },
+    { id: "chat", label: "Chat", icon: MessageSquare, badge: unreadResidentChatCount || undefined },
     { id: "billing", label: "Billing", icon: Receipt, badge: unpaidInvoices.length || undefined },
   ];
 
@@ -599,8 +612,90 @@ export default function ResidentPortalPage() {
           </div>
 
           <div className="flex items-center gap-0.5 shrink-0">
+            {/* Resident Notifications Bell */}
+            <div className="relative">
+              <MuiIconButton
+                aria-label="Resident notifications"
+                sx={{ width: 44, height: 44 }}
+                onClick={() => {
+                  setProfileOpen(false);
+                  setNotifOpen((v) => !v);
+                }}
+              >
+                <MuiBadge badgeContent={unreadResidentNotifs.length} color="error">
+                  <Bell className="h-5 w-5" />
+                </MuiBadge>
+              </MuiIconButton>
+
+              {notifOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-30 bg-black/20 sm:bg-transparent"
+                    aria-hidden="true"
+                    onClick={() => setNotifOpen(false)}
+                  />
+                  <div className="fixed inset-x-3 top-16 z-40 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-xl overflow-hidden">
+                    <div className="flex items-center justify-between border-b border-[var(--border)] px-4 py-3">
+                      <span className="text-sm font-semibold">
+                        Notifications {unreadResidentNotifs.length > 0 ? `(${unreadResidentNotifs.length})` : ""}
+                      </span>
+                      {unreadResidentNotifs.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => void markAllNotificationsRead()}
+                          className="text-xs font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                        >
+                          Mark all read
+                        </button>
+                      )}
+                    </div>
+                    <div className="divide-y divide-[var(--border)] max-h-80 overflow-y-auto">
+                      {notifications.length === 0 ? (
+                        <div className="px-4 py-6 text-center text-xs text-[var(--fg-muted)]">
+                          No notifications yet.
+                        </div>
+                      ) : (
+                        notifications.map((n) => (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => {
+                              if (!n.read) void markNotificationRead(n.id);
+                              setNotifOpen(false);
+                              if (n.type === "chat") setTab("chat");
+                              else if (n.type === "pass" || n.type === "maintenance") {
+                                setTab("activity");
+                                setActivitySub(n.type === "pass" ? "passes" : "repairs");
+                              }
+                            }}
+                            className={cn(
+                              "w-full px-4 py-3 text-left hover:bg-[var(--surface-subtle)] cursor-pointer",
+                              !n.read && "bg-[var(--accent-soft)]/35"
+                            )}
+                          >
+                            <div className="flex items-center gap-1.5">
+                              {!n.read && (
+                                <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" />
+                              )}
+                              <span className="truncate text-sm font-medium text-[var(--fg)]">
+                                {n.title}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 line-clamp-2 text-xs text-[var(--fg-muted)]">
+                              {n.body}
+                            </p>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
             <MuiIconButton
               aria-label="Refresh resident data"
+              className="!hidden sm:!inline-flex"
               sx={{ width: 44, height: 44 }}
               onClick={async () => {
                 await refreshData({ force: true });

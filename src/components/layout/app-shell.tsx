@@ -84,6 +84,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     tasks,
     chats,
     invoices,
+    notifications,
+    markNotificationRead,
+    markAllNotificationsRead,
+    markThreadNotificationsRead,
     settings,
     commandOpen,
     setCommandOpen,
@@ -133,10 +137,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [authLoading, currentUser, isAuthPage, isPublicShowcase, isResidentPortal, pathname, router]);
 
-  const unreadChatCount = chats.reduce((sum, c) => sum + c.unreadCount, 0);
+  const unreadNotifs = notifications.filter((n) => !n.read);
+  const unreadChatNotifs = unreadNotifs.filter((n) => n.type === "chat");
+  const threadUnreadSum = chats.reduce((sum, c) => sum + c.unreadCount, 0);
+  const unreadChatCount = Math.max(unreadChatNotifs.length, threadUnreadSum);
   const overdueInvoices = invoices.filter((i) => i.status === "Overdue").length;
-  const aiHandovers = chats.filter((c) => c.aiHandover).length;
-  const notifCount = aiHandovers + overdueInvoices;
+  const roleCanSeeInvoices = currentUser ? canAccessRoute(currentUser.role, "/invoices") : false;
+  const notifCount = unreadNotifs.length + (roleCanSeeInvoices ? overdueInvoices : 0);
 
   const userRole = currentUser?.role ?? "SUPER_ADMIN";
   const isBuildingLocked = Boolean(currentUser?.assignedBuildingId);
@@ -707,16 +714,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <div className="divide-y divide-[var(--border)] max-h-80 overflow-y-auto">
                       {chats.map((c) => {
                         const last = c.messages[c.messages.length - 1];
+                        const hasUnread =
+                          c.unreadCount > 0 ||
+                          unreadChatNotifs.some((n) => n.threadId === c.id);
                         return (
                           <Link
                             key={c.id}
                             href="/communications"
-                            onClick={() => setOpenMenu(null)}
-                            className="block px-4 py-3 hover:bg-[var(--surface-subtle)]"
+                            onClick={() => {
+                              void markThreadNotificationsRead(c.id);
+                              setOpenMenu(null);
+                            }}
+                            className={cn(
+                              "block px-4 py-3 hover:bg-[var(--surface-subtle)]",
+                              hasUnread && "bg-[var(--accent-soft)]/35"
+                            )}
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="text-sm font-medium text-[var(--fg)] truncate">
-                                {c.tenantName} · Unit {c.unitNumber}
+                              <span className="flex items-center gap-1.5 text-sm font-medium text-[var(--fg)] truncate">
+                                {hasUnread && (
+                                  <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" />
+                                )}
+                                <span className="truncate">
+                                  {c.tenantName} · Unit {c.unitNumber}
+                                </span>
                               </span>
                               <span className="text-xs text-[var(--fg-subtle)] shrink-0">
                                 {c.updatedAt}
@@ -751,32 +772,82 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <>
                   <div className="fixed inset-0 z-30 bg-black/20 sm:bg-transparent" onClick={() => setOpenMenu(null)} />
                   <div className="fixed inset-x-3 top-16 z-40 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 rounded-3xl border border-[var(--border)] bg-[var(--surface)] shadow-xl overflow-hidden">
-                    <div className="border-b border-[var(--border)] px-4 py-3 text-sm font-semibold">
-                      Alerts & Escalations ({notifCount})
-                    </div>
-                    <div className="divide-y divide-[var(--border)]">
-                      {aiHandovers > 0 && (
-                        <Link
-                          href="/communications"
-                          onClick={() => setOpenMenu(null)}
-                          className="flex items-start gap-3 px-4 py-3 hover:bg-[var(--surface-subtle)]"
+                    <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-3">
+                      <span className="text-sm font-semibold">
+                        Notifications {notifCount > 0 ? `(${notifCount})` : ""}
+                      </span>
+                      {unreadNotifs.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => void markAllNotificationsRead()}
+                          className="text-xs font-semibold text-[var(--accent)] hover:underline cursor-pointer"
                         >
-                          <Badge tone="accent">AI</Badge>
-                          <div className="min-w-0">
-                            <div className="text-sm font-medium">Resident Message Needs Reply</div>
-                            <div className="text-xs text-[var(--fg-muted)]">
-                              {aiHandovers} open conversation(s) awaiting staff response.
-                            </div>
-                          </div>
-                        </Link>
+                          Mark all read
+                        </button>
                       )}
-                      {overdueInvoices > 0 && canAccessRoute(currentUser.role, "/invoices") && (
+                    </div>
+                    <div className="divide-y divide-[var(--border)] max-h-96 overflow-y-auto">
+                      {notifications.map((n) => {
+                        const badgeLabel =
+                          n.type === "chat"
+                            ? "Chat"
+                            : n.type === "maintenance"
+                              ? "Maint"
+                              : n.type === "pass"
+                                ? "Pass"
+                                : n.type === "booking"
+                                  ? "Book"
+                                  : n.type === "service"
+                                    ? "Order"
+                                    : "Alert";
+                        const badgeTone =
+                          n.type === "chat"
+                            ? "accent"
+                            : n.type === "maintenance"
+                              ? "warning"
+                              : n.type === "booking" || n.type === "service"
+                                ? "info"
+                                : "neutral";
+                        return (
+                          <Link
+                            key={n.id}
+                            href={n.href}
+                            onClick={() => {
+                              if (!n.read) void markNotificationRead(n.id);
+                              setOpenMenu(null);
+                            }}
+                            className={cn(
+                              "flex items-start gap-3 px-4 py-3 hover:bg-[var(--surface-subtle)] transition-colors",
+                              !n.read && "bg-[var(--accent-soft)]/35"
+                            )}
+                          >
+                            <Badge tone={badgeTone} className="mt-0.5 shrink-0">
+                              {badgeLabel}
+                            </Badge>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5">
+                                {!n.read && (
+                                  <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--accent)]" />
+                                )}
+                                <div className="truncate text-sm font-medium text-[var(--fg)]">
+                                  {n.title}
+                                </div>
+                              </div>
+                              <div className="mt-0.5 line-clamp-2 text-xs text-[var(--fg-muted)]">
+                                {stripMarkdown(n.body)}
+                              </div>
+                            </div>
+                          </Link>
+                        );
+                      })}
+
+                      {overdueInvoices > 0 && roleCanSeeInvoices && (
                         <Link
                           href="/invoices"
                           onClick={() => setOpenMenu(null)}
                           className="flex items-start gap-3 px-4 py-3 hover:bg-[var(--surface-subtle)]"
                         >
-                          <Badge tone="danger">Due</Badge>
+                          <Badge tone="danger" className="mt-0.5 shrink-0">Due</Badge>
                           <div className="min-w-0">
                             <div className="text-sm font-medium">{overdueInvoices} Overdue Invoice</div>
                             <div className="text-xs text-[var(--fg-muted)]">
@@ -784,6 +855,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                             </div>
                           </div>
                         </Link>
+                      )}
+
+                      {notifications.length === 0 && !(overdueInvoices > 0 && roleCanSeeInvoices) && (
+                        <div className="px-4 py-8 text-center text-xs text-[var(--fg-muted)]">
+                          All caught up — no new notifications.
+                        </div>
                       )}
                     </div>
                   </div>

@@ -1,5 +1,6 @@
 import { prisma } from "./prisma";
 import type { AuthUser } from "./rbac";
+import { toNotificationDTO } from "./notifications";
 import {
   toAnnouncementDTO,
   toBookingDTO,
@@ -71,6 +72,7 @@ export async function loadBootstrapData(user: AuthUser) {
     invoices,
     files,
     settingRow,
+    notifications,
   ] = await Promise.all([
     prisma.building.findMany({ where: buildingWhere, orderBy: { createdAt: "asc" } }),
     prisma.unit.findMany({ where: bFilter, orderBy: { unitNumber: "asc" } }),
@@ -148,6 +150,11 @@ export async function loadBootstrapData(user: AuthUser) {
           where: isTenant ? { ...bFilter, visibleToTenants: true } : bFilter,
         }),
     prisma.systemSetting.findUnique({ where: { id: "global" } }),
+    prisma.notification.findMany({
+      where: { userId: user.id },
+      orderBy: { createdAt: "desc" },
+      take: 30,
+    }),
   ]);
 
   // Enforce strict unit-level isolation for TENANT in memory (eliminating 2 extra sequential DB round-trips)
@@ -217,5 +224,6 @@ export async function loadBootstrapData(user: AuthUser) {
     invoices: invoices.map(toInvoiceDTO),
     files: files.map(toFileDTO),
     settings: toSettingsDTO(settingRow),
+    notifications: notifications.map(toNotificationDTO),
   };
 }

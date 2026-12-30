@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getSessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { toChatThreadDTO } from "@/lib/serializers";
+import { fanOutNotifications } from "@/lib/notifications";
+import { ROLE_META } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
 
@@ -77,6 +79,30 @@ export async function POST(request: Request) {
       where: { id: threadId },
       include: { messages: { orderBy: { createdAt: "asc" } } },
     });
+
+    // Fan-out persistent unread notifications to all other users in the building (Manager <-> Ops <-> Admin <-> Resident)
+    if (updatedThread) {
+      const snippet = text.length > 90 ? `${text.slice(0, 90)}…` : text;
+      const roleShort = ROLE_META[user.role]?.shortLabel ?? user.role;
+      await fanOutNotifications({
+        actorUserId: user.id,
+        actorName: user.name,
+        buildingId: updatedThread.buildingId,
+        tenantId: updatedThread.tenantId,
+        includeStaff: true,
+        includeTenant: !isTenant,
+        type: "chat",
+        title: isTenant
+          ? `New message from ${updatedThread.tenantName} (Unit ${updatedThread.unitNumber})`
+          : `${user.name} (${roleShort}) sent a message`,
+        body: isTenant
+          ? snippet
+          : `Unit ${updatedThread.unitNumber} · ${updatedThread.tenantName}: ${snippet}`,
+        hrefForStaff: "/communications",
+        hrefForTenant: "/resident?tab=chat",
+        threadId: updatedThread.id,
+      });
+    }
 
     return NextResponse.json({ thread: toChatThreadDTO(updatedThread) }, { status: 201 });
   } catch (err) {

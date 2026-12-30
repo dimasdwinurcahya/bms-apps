@@ -39,6 +39,7 @@ import {
   TaskItem,
   Tenant,
   Unit,
+  UserNotification,
   VisitorPass,
   WorkOrder,
 } from "./mock-data";
@@ -168,6 +169,11 @@ interface AppStore {
   settings: SystemSettingsState;
   updateSettings: (next: SystemSettingsState) => Promise<boolean>;
 
+  notifications: UserNotification[];
+  markNotificationRead: (id: string) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
+  markThreadNotificationsRead: (threadId: string) => Promise<void>;
+
   // Helpers
   getBuildingName: (id: string) => string;
   filterByBuilding: <T extends { buildingId: string }>(items: T[]) => T[];
@@ -224,6 +230,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [invoices, setInvoices] = useState<InvoiceItem[]>([]);
   const [files, setFiles] = useState<LibraryFile[]>([]);
   const [settings, setSettings] = useState<SystemSettingsState>(INITIAL_SETTINGS);
+  const [notifications, setNotifications] = useState<UserNotification[]>([]);
 
   const clearEntities = useCallback(() => {
     setBuildings([]);
@@ -252,6 +259,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setInvoices([]);
     setFiles([]);
     setSettings(INITIAL_SETTINGS);
+    setNotifications([]);
   }, []);
 
   /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -296,6 +304,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setInvoices(d.invoices ?? []);
       setFiles(d.files ?? []);
       setSettings(d.settings ?? INITIAL_SETTINGS);
+      setNotifications(d.notifications ?? []);
     }
     lastBootstrapAtRef.current = Date.now();
     setDbSynced(true);
@@ -411,7 +420,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (document.visibilityState === "visible" && !realtimeConnectedRef.current) {
         void refreshData({ force: false });
       }
-    }, 60000);
+    }, 10000);
 
     return () => {
       unsubscribe();
@@ -917,7 +926,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
               summary:
                 sender === "tenant"
                   ? `New message from ${res.thread.tenantName} (Unit ${res.thread.unitNumber})`
-                  : `Front Desk replied in chat`,
+                  : `${currentUser?.name ?? "Staff"} sent a message in Unit ${res.thread.unitNumber} chat`,
             });
           }
           return Boolean(res);
@@ -999,6 +1008,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         updateSettings: async (next) => {
           setSettings(next);
           return Boolean(await persist("/api/settings", "PUT", next));
+        },
+
+        notifications,
+        markNotificationRead: async (id) => {
+          setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+          await fetch("/api/notifications", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id }),
+          }).catch(() => {});
+        },
+        markAllNotificationsRead: async () => {
+          setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+          await fetch("/api/notifications", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ markAll: true }),
+          }).catch(() => {});
+        },
+        markThreadNotificationsRead: async (threadId) => {
+          setNotifications((prev) =>
+            prev.map((n) => (n.threadId === threadId ? { ...n, read: true } : n))
+          );
+          await fetch("/api/notifications", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ threadId }),
+          }).catch(() => {});
         },
 
         getBuildingName,

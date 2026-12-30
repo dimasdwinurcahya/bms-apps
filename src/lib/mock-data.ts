@@ -473,6 +473,20 @@ export interface LibraryFile {
   tags: string[];
 }
 
+export interface UserNotification {
+  id: string;
+  userId: string;
+  buildingId?: string;
+  type: "chat" | "maintenance" | "pass" | "booking" | "service" | "invoice" | "general";
+  title: string;
+  body: string;
+  href: string;
+  threadId?: string;
+  actorName?: string;
+  read: boolean;
+  createdAt: string;
+}
+
 export interface SystemSettingsState {
   payments: {
     defaultCurrency: "JPY" | "USD" | "SGD" | "IDR";
